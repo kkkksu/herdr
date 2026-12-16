@@ -18,6 +18,7 @@ impl ClientShellState {
             ClientShellMode::Prefix
                 | ClientShellMode::Navigate
                 | ClientShellMode::Resize
+                | ClientShellMode::DisplayPanes
                 | ClientShellMode::Copy
         )
     }

@@ -273,6 +273,7 @@ pub(super) enum ClientShellMode {
     Prefix,
     Navigate,
     Resize,
+    DisplayPanes,
     Copy,
 }
 
@@ -1403,7 +1404,10 @@ impl ClientShellState {
             } else if active_keymap_changed
                 && matches!(
                     self.mode,
-                    ClientShellMode::Prefix | ClientShellMode::Navigate | ClientShellMode::Resize
+                    ClientShellMode::Prefix
+                        | ClientShellMode::Navigate
+                        | ClientShellMode::Resize
+                        | ClientShellMode::DisplayPanes
                 )
             {
                 self.mode = ClientShellMode::Terminal;

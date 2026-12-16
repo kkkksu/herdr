@@ -965,3 +965,71 @@ fn resize_mode_reuses_endpoint_resize_and_stays_active_until_done() {
     assert!(state.handle_input_bytes(b"\r").actions.is_empty());
     assert_eq!(state.mode, ClientShellMode::Terminal);
 }
+
+#[test]
+fn display_panes_mode_jumps_by_number_and_cancels_on_escape() {
+    let mut config = Config::default();
+    config.keys.display_panes = crate::config::BindingConfig::one("prefix+i");
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
+    let mut snap = snapshot();
+    let mut pane_2 = snap.panes[0].clone();
+    pane_2.pane_id = "pane_2".to_owned();
+    snap.panes.push(pane_2);
+    state.set_snapshot(Box::new(snap));
+    state.set_pane_surface(surface());
+
+    assert!(state.handle_input_bytes(&[0x02]).actions.is_empty());
+    assert!(state.handle_input_bytes(b"i").actions.is_empty());
+    assert_eq!(state.mode, ClientShellMode::DisplayPanes);
+
+    let jump = state.handle_input_bytes(b"2");
+    assert_eq!(state.mode, ClientShellMode::Terminal);
+    assert!(matches!(
+        &jump.actions[..],
+        [ClientShellAction::Endpoint { request, .. }]
+            if matches!(
+                &request.method,
+                crate::api::schema::Method::PaneFocus(target) if target.pane_id == "pane_2"
+            )
+    ));
+
+    assert!(state.handle_input_bytes(&[0x02]).actions.is_empty());
+    assert!(state.handle_input_bytes(b"i").actions.is_empty());
+    assert_eq!(state.mode, ClientShellMode::DisplayPanes);
+
+    let cancel = state.handle_input_bytes(b"\x1b");
+    assert!(cancel.actions.is_empty());
+    assert_eq!(state.mode, ClientShellMode::Terminal);
+}
+
+#[test]
+fn navigator_jumps_directly_by_row_number() {
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+    state.set_snapshot(Box::new(snapshot()));
+    state.set_pane_surface(surface());
+
+    assert!(state.handle_input_bytes(&[0x02]).actions.is_empty());
+    assert!(state.handle_input_bytes(b"g").actions.is_empty());
+    assert!(matches!(
+        state.overlay,
+        Some(ClientShellOverlay::Navigator(_))
+    ));
+
+    let jump = state.handle_input_bytes(b"1");
+    assert!(state.overlay.is_none());
+    assert!(!jump.actions.is_empty());
+
+    // Rows past 9 use '0' then unused lowercase letters ('c', ...).
+    let mut big_snap = snapshot();
+    for idx in 2..=12 {
+        let mut pane = big_snap.panes[0].clone();
+        pane.pane_id = format!("pane_{idx}");
+        big_snap.panes.push(pane);
+    }
+    state.set_snapshot(Box::new(big_snap));
+    assert!(state.handle_input_bytes(&[0x02]).actions.is_empty());
+    assert!(state.handle_input_bytes(b"g").actions.is_empty());
+    let jump_11 = state.handle_input_bytes(b"c");
+    assert!(state.overlay.is_none());
+    assert!(!jump_11.actions.is_empty());
+}

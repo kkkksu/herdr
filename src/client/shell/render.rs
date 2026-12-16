@@ -2,6 +2,7 @@ use super::*;
 
 #[path = "../shell/overlays.rs"]
 mod overlays;
+pub(super) use overlays::navigator_row_index_for_key;
 #[path = "../shell/sidebar.rs"]
 pub(in crate::client::shell) mod sidebar;
 #[path = "../shell/tabs.rs"]
@@ -62,11 +63,16 @@ pub(super) fn render_mode_bar(
             ratatui::style::Color::Reset => palette.surface_dim,
             color => color,
         })
-        .bg(if mode == ClientShellMode::Resize {
-            palette.mauve
-        } else {
-            palette.accent
-        })
+        .bg(
+            if matches!(
+                mode,
+                ClientShellMode::Resize | ClientShellMode::DisplayPanes
+            ) {
+                palette.mauve
+            } else {
+                palette.accent
+            },
+        )
         .add_modifier(Modifier::BOLD);
     let prefix = keybinds.primary_prefix_label();
     let prefix_rhs = |bindings: &crate::config::ActionKeybinds| {
@@ -119,6 +125,16 @@ pub(super) fn render_mode_bar(
                     (" height  ".to_owned(), base),
                     ("esc".to_owned(), key),
                     (" done".to_owned(), base),
+                ]);
+            }
+            ClientShellMode::DisplayPanes => {
+                segments.extend([
+                    (" PANES ".to_owned(), mode_style),
+                    ("  ".to_owned(), base),
+                    ("1-9".to_owned(), key),
+                    (" jump  ".to_owned(), base),
+                    ("esc".to_owned(), key),
+                    (" cancel".to_owned(), base),
                 ]);
             }
             ClientShellMode::Copy => {
