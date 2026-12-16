@@ -997,3 +997,39 @@ fn navigator_jumps_directly_by_row_number() {
     assert!(state.overlay.is_none());
     assert!(!jump_11.actions.is_empty());
 }
+
+#[test]
+fn display_panes_mode_jumps_by_number_and_cancels_on_escape() {
+    let mut config = Config::default();
+    config.keys.display_panes = crate::config::BindingConfig::one("prefix+i");
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
+    let mut snap = snapshot();
+    let mut pane_2 = snap.panes[0].clone();
+    pane_2.pane_id = "pane_2".to_owned();
+    snap.panes.push(pane_2);
+    state.set_snapshot(Box::new(snap));
+    state.set_pane_surface(surface());
+
+    assert!(state.handle_input_bytes(&[0x02]).actions.is_empty());
+    assert!(state.handle_input_bytes(b"i").actions.is_empty());
+    assert_eq!(state.mode, ClientShellMode::DisplayPanes);
+
+    let jump = state.handle_input_bytes(b"2");
+    assert_eq!(state.mode, ClientShellMode::Terminal);
+    assert!(matches!(
+        &jump.actions[..],
+        [ClientShellAction::Endpoint { request, .. }]
+            if matches!(
+                &request.method,
+                crate::api::schema::Method::PaneFocus(target) if target.pane_id == "pane_2"
+            )
+    ));
+
+    assert!(state.handle_input_bytes(&[0x02]).actions.is_empty());
+    assert!(state.handle_input_bytes(b"i").actions.is_empty());
+    assert_eq!(state.mode, ClientShellMode::DisplayPanes);
+
+    let cancel = state.handle_input_bytes(b"\x1b");
+    assert!(cancel.actions.is_empty());
+    assert_eq!(state.mode, ClientShellMode::Terminal);
+}

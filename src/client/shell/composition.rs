@@ -451,6 +451,19 @@ impl ClientShellState {
             }
         }
         restore_mode_bar(&mut frame, mode_bar, mode_bar_cells.as_deref());
+        if self.mode == ClientShellMode::DisplayPanes && !self.hits.panes.is_empty() {
+            let cursor = frame.cursor.clone();
+            let mut composed = frame.to_ratatui_buffer()?;
+            let focused_pane_id = self.focused_pane_id();
+            render_display_panes_overlay(
+                &mut composed,
+                &self.hits.panes,
+                focused_pane_id.as_deref(),
+                &self.config.palette,
+                &mut occlusion,
+            );
+            frame.replace_from_ratatui_buffer_preserving_effects(&composed, cursor);
+        }
         self.hits.notification_toast = Rect::default();
         let has_config_diagnostic = self.config_diagnostic.is_some();
         let active_lifecycle = self
@@ -799,6 +812,79 @@ fn render_client_copy_search_highlights(
                 )]
                     .set_style(style);
             }
+        }
+    }
+}
+
+fn big_digit_rows(digit: usize) -> [&'static str; 5] {
+    match digit {
+        1 => [" █ ", "██ ", " █ ", " █ ", "███"],
+        2 => ["███", "  █", "███", "█  ", "███"],
+        3 => ["███", "  █", "███", "  █", "███"],
+        4 => ["█ █", "█ █", "███", "  █", "  █"],
+        5 => ["███", "█  ", "███", "  █", "███"],
+        6 => ["███", "█  ", "███", "█ █", "███"],
+        7 => ["███", "  █", "  █", "  █", "  █"],
+        8 => ["███", "█ █", "███", "█ █", "███"],
+        9 => ["███", "█ █", "███", "  █", "███"],
+        _ => ["   ", "   ", "   ", "   ", "   "],
+    }
+}
+
+fn render_display_panes_overlay(
+    buffer: &mut Buffer,
+    panes: &[PaneHit],
+    focused_pane_id: Option<&str>,
+    palette: &Palette,
+    occlusion: &mut crate::kitty_graphics::surface::Occlusion,
+) {
+    for (idx, hit) in panes.iter().take(9).enumerate() {
+        let rect = hit.inner_rect.intersection(*buffer.area());
+        if rect.is_empty() {
+            continue;
+        }
+        let digit = idx + 1;
+        let is_focused = focused_pane_id == Some(hit.pane_id.as_str());
+        let style = if is_focused {
+            Style::default()
+                .fg(palette.accent_foreground())
+                .bg(palette.accent)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default()
+                .fg(palette.text)
+                .bg(palette.surface1)
+                .add_modifier(Modifier::BOLD)
+        };
+
+        if rect.width >= 5 && rect.height >= 7 {
+            let box_rect = Rect::new(
+                rect.x + (rect.width - 5) / 2,
+                rect.y + (rect.height - 7) / 2,
+                5,
+                7,
+            );
+            occlusion.cover(box_rect);
+            buffer.set_style(box_rect, style);
+            for y in box_rect.y..box_rect.bottom() {
+                for x in box_rect.x..box_rect.right() {
+                    buffer[(x, y)].set_symbol(" ");
+                }
+            }
+            for (row_idx, row_text) in big_digit_rows(digit).iter().enumerate() {
+                buffer.set_string(
+                    box_rect.x + 1,
+                    box_rect.y + 1 + row_idx as u16,
+                    row_text,
+                    style,
+                );
+            }
+        } else {
+            let x = rect.x + rect.width / 2;
+            let y = rect.y + rect.height / 2;
+            let cell_rect = Rect::new(x, y, 1, 1);
+            occlusion.cover(cell_rect);
+            buffer.set_string(x, y, digit.to_string(), style);
         }
     }
 }
