@@ -716,6 +716,10 @@ impl ClientShellState {
                 self.route_resize_key(key, outcome);
                 None
             }
+            ClientShellMode::DisplayPanes => {
+                self.route_display_panes_key(key, outcome);
+                None
+            }
             ClientShellMode::Copy => {
                 if self
                     .copy_mode
@@ -731,6 +735,53 @@ impl ClientShellState {
                 None
             }
         }
+    }
+
+    fn display_pane_targets(&self) -> Vec<String> {
+        if !self.hits.panes.is_empty() {
+            return self
+                .hits
+                .panes
+                .iter()
+                .take(9)
+                .map(|hit| hit.pane_id.clone())
+                .collect();
+        }
+        let Some(snapshot) = self.snapshot.as_deref() else {
+            return Vec::new();
+        };
+        let Some(tab_id) = snapshot.focused_tab_id.as_deref() else {
+            return Vec::new();
+        };
+        snapshot
+            .panes
+            .iter()
+            .filter(|pane| pane.tab_id == tab_id)
+            .take(9)
+            .map(|pane| pane.pane_id.clone())
+            .collect()
+    }
+
+    fn route_display_panes_key(
+        &mut self,
+        key: &crate::input::TerminalKey,
+        outcome: &mut ClientShellInput,
+    ) {
+        if key.modifiers.is_empty() {
+            if let KeyCode::Char(c @ '1'..='9') = key.code {
+                let index = (c as usize) - ('1' as usize);
+                if let Some(pane_id) = self.display_pane_targets().into_iter().nth(index) {
+                    self.push_endpoint_method(
+                        crate::api::schema::Method::PaneFocus(crate::api::schema::PaneTarget {
+                            pane_id,
+                        }),
+                        outcome,
+                    );
+                }
+            }
+        }
+        self.mode = self.copy_or_terminal_mode();
+        outcome.repaint = true;
     }
 
     pub(super) fn copy_or_terminal_mode(&self) -> ClientShellMode {
