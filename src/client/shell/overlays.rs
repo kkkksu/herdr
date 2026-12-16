@@ -695,6 +695,19 @@ fn render_rename_overlay(
     })
 }
 
+const NAVIGATOR_ROW_KEYS: &[char] = &[
+    '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'c', 'e', 'f', 'g', 'h', 'l', 'm', 'n', 'o',
+    'p', 'r', 's', 't', 'u', 'v', 'x', 'y', 'z',
+];
+
+pub(super) fn navigator_row_key(index: usize) -> Option<char> {
+    NAVIGATOR_ROW_KEYS.get(index).copied()
+}
+
+pub(in crate::client::shell) fn navigator_row_index_for_key(ch: char) -> Option<usize> {
+    NAVIGATOR_ROW_KEYS.iter().position(|&key| key == ch)
+}
+
 fn render_navigator_overlay(
     b: &mut Buffer,
     n: &ClientNavigatorOverlay,
@@ -869,9 +882,15 @@ fn render_navigator_overlay(
         let connector_x = rect.x + padding;
         let indent = format!("{:width$}{connector}", "", width = usize::from(padding));
         let current = if r.current { "◆ " } else { "" };
+        let index_badge = navigator_row_key(ix)
+            .map(|ch| format!("({ch}) "))
+            .unwrap_or_default();
         let status = r.status.map(status_dot).unwrap_or_default();
         let status_separator = if status.is_empty() { "" } else { " " };
-        let label = format!("{indent}{current}{status}{status_separator}{}", r.label);
+        let label = format!(
+            "{indent}{index_badge}{current}{status}{status_separator}{}",
+            r.label
+        );
         let st = if r.status.is_none() {
             st.add_modifier(Modifier::BOLD)
         } else {
@@ -912,7 +931,7 @@ fn render_navigator_overlay(
             );
         }
         if let Some(status) = r.status {
-            let prefix = format!("{indent}{current}");
+            let prefix = format!("{indent}{index_badge}{current}");
             let status_style = if r.stale || ix == selected {
                 st
             } else {
