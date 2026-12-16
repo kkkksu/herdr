@@ -783,33 +783,6 @@ impl ClientShellState {
                 outcome.repaint = true;
                 return;
             }
-            if let KeyCode::Char(c) = code {
-                if modifiers.is_empty() {
-                    if let Some(index) = render::navigator_row_index_for_key(c) {
-                        let target = self.overlay.as_ref().and_then(|overlay| match overlay {
-                            ClientShellOverlay::Navigator(navigator) => {
-                                render::client_navigator_rows(
-                                    &self.endpoints,
-                                    &self.active_endpoint_id,
-                                    navigator,
-                                )
-                                .get(index)
-                                .map(|row| row.target.clone())
-                            }
-                            _ => None,
-                        });
-                        if let Some(target) = target {
-                            if let Some(ClientShellOverlay::Navigator(navigator)) =
-                                self.overlay.as_mut()
-                            {
-                                navigator.selected = Some(target);
-                            }
-                            self.accept_navigator_selection(outcome);
-                        }
-                        return;
-                    }
-                }
-            }
             return;
         }
 

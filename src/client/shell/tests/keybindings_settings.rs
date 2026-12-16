@@ -1001,35 +1001,3 @@ fn display_panes_mode_jumps_by_number_and_cancels_on_escape() {
     assert!(cancel.actions.is_empty());
     assert_eq!(state.mode, ClientShellMode::Terminal);
 }
-
-#[test]
-fn navigator_jumps_directly_by_row_number() {
-    let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
-    state.set_snapshot(Box::new(snapshot()));
-    state.set_pane_surface(surface());
-
-    assert!(state.handle_input_bytes(&[0x02]).actions.is_empty());
-    assert!(state.handle_input_bytes(b"g").actions.is_empty());
-    assert!(matches!(
-        state.overlay,
-        Some(ClientShellOverlay::Navigator(_))
-    ));
-
-    let jump = state.handle_input_bytes(b"1");
-    assert!(state.overlay.is_none());
-    assert!(!jump.actions.is_empty());
-
-    // Rows past 9 use '0' then unused lowercase letters ('c', ...).
-    let mut big_snap = snapshot();
-    for idx in 2..=12 {
-        let mut pane = big_snap.panes[0].clone();
-        pane.pane_id = format!("pane_{idx}");
-        big_snap.panes.push(pane);
-    }
-    state.set_snapshot(Box::new(big_snap));
-    assert!(state.handle_input_bytes(&[0x02]).actions.is_empty());
-    assert!(state.handle_input_bytes(b"g").actions.is_empty());
-    let jump_11 = state.handle_input_bytes(b"c");
-    assert!(state.overlay.is_none());
-    assert!(!jump_11.actions.is_empty());
-}

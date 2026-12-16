@@ -2,7 +2,6 @@ use super::*;
 
 #[path = "../shell/overlays.rs"]
 mod overlays;
-pub(super) use overlays::navigator_row_index_for_key;
 #[path = "../shell/sidebar.rs"]
 pub(in crate::client::shell) mod sidebar;
 #[path = "../shell/tabs.rs"]

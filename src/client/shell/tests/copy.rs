@@ -1027,15 +1027,10 @@ fn navigator_renders_every_terminal_in_workspace_sections() {
     };
     let visible = visible_rows(&mut state, 30);
     assert_eq!(visible.len(), 7);
-    for (row, prefix) in visible.iter().zip([
-        " (1) client",
-        " ├─ (2) ",
-        " ├─ (3) ",
-        " ├─ (4) ",
-        " └─ (5) ",
-        " (6) second",
-        " └─ (7) ",
-    ]) {
+    for (row, prefix) in visible
+        .iter()
+        .zip([" client", " ├─ ", " ├─ ", " ├─ ", " └─ ", " second", " └─ "])
+    {
         assert!(
             row.starts_with(prefix),
             "{row:?} should start with {prefix:?}"
